@@ -1,0 +1,10 @@
+*
+!package*.json
+!index.html
+!main.jsx
+!style.css
+!public/
+!server.js
+!agent.js
+!commerce.js
+!data/
