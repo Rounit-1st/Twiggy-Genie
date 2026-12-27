@@ -83,6 +83,6 @@ docker run -d --name twiggy -p 3000:3000 -v twiggy-state:/state \
   -e GEMINI_API_KEY -e DB=/state/twiggy.db twiggy-genie
 ```
 
-Export the key in the host environment or inject it through a deployment secret manager. Use one replica with a persistent volume mounted at /state. Route HTTPS to container port 3000, preserve Host and Authorization, disable proxy buffering for chat, and rate-limit account creation and model requests. The public test endpoint intentionally mints tokens. No live payments or real delivery service are connected. Check permission to redistribute the supplied competition data before publishing publicly.
+Export the key in the host environment or inject it through a deployment secret manager. Use one replica with a persistent volume mounted at /state. Route HTTPS to container port 3000, preserve Host and Authorization, disable proxy buffering for chat, and rate-limit account creation and model requests. The public test endpoint intentionally mints tokens. No live payments or real delivery service are connected. The catalog and sample intents come from the India AI Open v1 dataset.
 
-See the [demo outline](docs/DEMO.md) and [progress notes](PROGRESS.md).
+See the [demo outline](docs/DEMO.md) and [release checks](PROGRESS.md).

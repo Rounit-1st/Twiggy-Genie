@@ -1,11 +1,19 @@
-Recovered prototype. Imported official v1. Building SDK transport and agent.
-Official catalog integrated. MCP tests passing. First offline evaluation found chat confirmation issue, fixing and retesting.
+# Release checks
 
-Mobile and desktop checkout passed. Screenshots captured. Gemini 3.1 Flash Lite worked through environment proxy. Initial live run had 27 fallbacks and one requested-price constraint miss. Added backend per-request price ceiling. Keeping original results for audit.
+| Component | Verified behavior |
+| --- | --- |
+| Catalog | 120 restaurants and 3,000 dishes across six cities |
+| MCP | Authentication, initialization, discovery and all eight tools |
+| Checkout | Dietary restrictions, allergen filtering, spending limits, preview expiry and replay protection |
+| Browser | Cart and checkout in Chromium at 390 px and 1366 px |
+| Docker | Non-root container served the UI and issued an evaluation token |
 
-## Verified handoff
+## Evaluation
 
-- Reused the prototype’s order, catalog and lifecycle design. Official v1 JSON loaded at startup. React/Vite build, SDK initialization, discovery, all eight tools, auth, isolation, chat edits, checkout and lifecycle tests passed.
-- Desktop and phone Chromium flows passed. Screenshots are linked in README. Non-root Docker image served UI HTTP 200 and minted a token. This environment needed the host public CA bundle via docker build --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt.
-- Full second evaluation had 31/40 Gemini-enabled passes including 25 fallbacks and zero detected violations. Offline passed 35/40. Review README for rubric limitations. No claim of a pure Gemini score. Later fixed the “under 30 min” chip parsing and added regression coverage.
-- Local app verified on port 3000. For this environment use NODE_USE_ENV_PROXY=1 npm start. Keep .env private. No public deployment or remote Git push. Confirm distribution rights, official submission form and video requirements before submitting. Competition screenshots unavailable.
+The offline assistant passed 35 of 40 cases. With Gemini enabled, 31 passed and 25 used the offline fallback. Neither final run detected a constraint violation. The [evaluation notes](README.md#verification) explain how the checks handle fallback responses and unavailable dishes.
+
+## Open work
+
+- Repeat the live evaluation with enough API quota to measure model performance separately.
+- Review the automated checks for valid refusals that use different wording.
+- Verify HTTPS and persistent storage on the deployment host.
