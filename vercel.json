@@ -1,0 +1,11 @@
+{
+  "framework": "vite",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/handler.js": { "includeFiles": "data/*.json", "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/handler" },
+    { "source": "/mcp", "destination": "/api/handler" }
+  ]
+}

@@ -11,7 +11,7 @@ ENV NODE_ENV=production PORT=3000 DB=/state/twiggy.db
 RUN mkdir /state && chown node:node /state
 COPY --from=build /app/node_modules node_modules
 COPY --from=build --chown=node:node /app/dist dist
-COPY --chown=node:node package.json server.js agent.js commerce.js ./
+COPY --chown=node:node package.json server.js storage.js agent.js commerce.js ./
 COPY --chown=node:node data data
 USER node
 EXPOSE 3000

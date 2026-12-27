@@ -4,10 +4,10 @@ React talks to a single Express process. External assistants use the official MC
 
 ## Boundaries
 
-- server.js owns HTTP, authentication, sessions, SQLite persistence and NDJSON response framing. Passwords use scrypt with a random 256-bit salt. SQLite stores token digests with a 24-hour expiry. The browser keeps the bearer in local storage. Sign out revokes that token.
+- server.js owns HTTP, authentication, sessions, storage coordination and NDJSON response framing. Passwords use scrypt with a random 256-bit salt. The database stores token digests with a 24-hour expiry. The browser keeps the bearer in local storage. Sign out revokes that token.
 - commerce.js loads the supplied v1 JSON arrays at startup and projects allowlisted fields. Restaurant descriptions never enter prompts or responses. Eligibility combines city, is_open, diet and declared allergens. Eggetarian includes veg and egg. Nonveg allows all types. Jain requires vegetarian and jain_friendly. Ratings used for filters are restaurant ratings. ETA adds prep time to three minutes per kilometre using a local planar distance approximation. Provide latitude and longitude together, otherwise city centre is used. The address string is a label without geocoding.
 - agent.js uses the same schemas and dispatcher as MCP through in-process calls. Gemini receives profile, recent turns, and compact tool results. A deterministic handler handles direct commands and a limited offline grammar. It streams trace events and Gemini text deltas. Place and cancel are excluded from model-callable functions. Chat accepts a limited set of affirmative replies for a chat-generated preview. External clients must obtain human consent themselves.
-- An account owns one serialized SQLite record. Each tool synchronously loads, validates and saves it without an await, so single-process calls cannot interleave during a mutation. Model requests can interleave between tools. Run one replica. Order status is derived from elapsed time at read time. The browser polls every eight seconds.
+- storage.js uses local SQLite or hosted PostgreSQL. Each authenticated request reads an account snapshot, applies tool calls in memory, and saves changes conditionally against the original serialized record. Concurrent changes cause a retry error instead of overwriting the other request. A chat turn commits before sending its final reply. Order status is derived from elapsed time at read time. The browser polls every eight seconds.
 
 ## Purchase rules
 

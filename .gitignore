@@ -3,3 +3,6 @@ dist/
 .env
 *.db*
 *.sqlite*
+.env.*
+!.env.example
+.vercel/

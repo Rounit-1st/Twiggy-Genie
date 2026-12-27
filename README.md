@@ -75,7 +75,16 @@ These are local checks on all 40 supplied requests, including repeated texts acr
 
 Each case creates a profile, calls the chat API, checks displayed tool results and cart against catalog labels, checks premature placement and, for confirmation cases, sends “yes” after a qualifying preview. Latency includes account creation and verification. Calls count attempted commerce tool invocations. Checks do not grade every generated sentence. Strict string checks can reject legitimate refusals. Missing local inventory also causes failures. The [initial live run](first-gemini-results.json) counted every fallback as failed and detected a price miss. The updated server clamps recognized numeric price requests. Current scores include successful fallback outcomes.
 
-## Deploy
+## Deploy on Vercel
+
+1. Import this repository with the Vite preset and Node.js 24. Leave the root directory at the repository root.
+2. In the project’s Storage tab, create or connect a Neon Postgres database. Enable Production and verify that the integration added DATABASE_URL or POSTGRES_URL with no custom prefix. Use a separate database for previews.
+3. Remove any DB=/tmp/twiggy.db override. Set GEMINI_API_KEY as a server secret for live chat. Redeploy after changing variables.
+4. Open the deployment. A new guest session creates the tables automatically. Sign up and add an item, then sign in from a second browser to verify persistence. The deployed MCP endpoint is /mcp.
+
+Postgres stores users and sessions. The restaurant catalog ships with the function. Existing SQLite accounts are not imported. A missing database connection on Vercel returns a setup error. Local runs still use SQLite unless a PostgreSQL URL is configured. Use TEST_DATABASE_URL only with a disposable Postgres database when running npm test.
+
+## Deploy with Docker
 
 ```sh
 docker build -t twiggy-genie .

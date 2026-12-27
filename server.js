@@ -1,5 +1,5 @@
 import express from "express";
-import { DatabaseSync } from "node:sqlite";
+import { store } from "./storage.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -7,10 +7,6 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { run, tools, profile, cities } from "./commerce.js";
 import { chat } from "./agent.js";
 import { z } from "zod";
-const db = new DatabaseSync(process.env.DB || "twiggy.db");
-db.exec(
-  "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, hash TEXT, data TEXT); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,id TEXT,expires INTEGER)",
-);
 const rand = () => randomBytes(32).toString("hex"),
   digest = (s) => createHash("sha256").update(s).digest("hex"),
   derive = (pw, salt) =>
@@ -34,7 +30,7 @@ app.post(["/api/signup", "/api/login", "/api/eval/token"], async (req, res) => {
       .object({ email: z.email(), password: z.string().min(8).max(256) })
       .parse(req.body);
     id = email.toLowerCase();
-    const old = db.prepare("SELECT hash FROM users WHERE id=?").get(id)?.hash;
+    const old = await store.hash(id);
     const salt = old?.split(":")[0] || rand(),
       buf = await derive(password, salt);
     if (req.path === "/api/login") {
@@ -49,51 +45,35 @@ app.post(["/api/signup", "/api/login", "/api/eval/token"], async (req, res) => {
       cart: [],
       history: [],
     };
-    if (
-      !db
-        .prepare("INSERT OR IGNORE INTO users VALUES(?,?,?)")
-        .run(id, hash, JSON.stringify(data)).changes
-    )
+    if (!(await store.create(id, hash, data)))
       return res.status(409).json({ error: "Account exists" });
   }
   const token = rand();
-  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-    digest(token),
-    id,
-    Date.now() + 86400000,
-  );
+  await store.session(digest(token), id);
   res.json({ token });
 });
-app.use(["/api", "/mcp"], (req, res, next) => {
+app.use(["/api", "/mcp"], async (req, res, next) => {
   const token = digest(
     req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] || "",
   );
-  const row = db
-    .prepare("SELECT id FROM sessions WHERE token=? AND expires>?")
-    .get(token, Date.now());
+  const row = await store.find(token);
   if (!row)
     return res
       .status(401)
       .set("WWW-Authenticate", "Bearer")
       .json({ error: "Sign in again" });
-  req.load = () =>
-    JSON.parse(
-      db.prepare("SELECT data FROM users WHERE id=?").get(row.id).data,
-    );
-  req.save = (u) =>
-    db
-      .prepare("UPDATE users SET data=? WHERE id=?")
-      .run(JSON.stringify(u), row.id);
+  let state = JSON.parse(row.data);
+  req.load = () => structuredClone(state);
+  req.save = (u) => store.save(row, u);
   req.call = (n, a) => {
     const u = req.load(),
       r = run(u, n, a);
     if (n === "preview_order" && req.originalUrl === "/api/chat")
       u.preview.chat = true;
-    req.save(u);
+    state = u;
     return r;
   };
-  req.logout = () =>
-    db.prepare("DELETE FROM sessions WHERE token=?").run(token);
+  req.logout = () => store.logout(token);
   next();
 });
 app.post("/mcp", async (req, res) => {
@@ -106,6 +86,7 @@ app.post("/mcp", async (req, res) => {
       { description, inputSchema, outputSchema },
       async (a) => {
         const r = req.call(name, a);
+        await req.save(req.load());
         return {
           content: [{ type: "text", text: JSON.stringify(r) }],
           structuredContent: r,
@@ -131,17 +112,17 @@ app.get("/api/me", (req, res) => {
     mode: process.env.GEMINI_API_KEY ? "Gemini" : "Offline",
   });
 });
-app.post("/api/logout", (req, res) => {
-  req.logout();
+app.post("/api/logout", async (req, res) => {
+  await req.logout();
   res.json({});
 });
-app.post("/api/profile", (req, res) => {
+app.post("/api/profile", async (req, res) => {
   const u = req.load();
   u.profile = profile.parse(req.body);
   u.cart = [];
   u.preview = null;
   u.history = [];
-  req.save(u);
+  await req.save(u);
   res.json(u.profile);
 });
 app.post("/api/chat", async (req, res) => {
@@ -152,20 +133,26 @@ app.post("/api/chat", async (req, res) => {
     const reply = await chat(text, req.load, req.call, send);
     const u = req.load();
     u.history = [...u.history, { text, reply }].slice(-12);
-    req.save(u);
+    await req.save(u);
     send({ reply });
   } catch (e) {
     send({ error: e.message });
   }
   res.end();
 });
-app.post("/api/:tool", (req, res) =>
-  res.json(req.call(req.params.tool, req.body)),
-);
+app.post("/api/:tool", async (req, res) => {
+  const result = req.call(req.params.tool, req.body);
+  await req.save(req.load());
+  res.json(result);
+});
 app.use(express.static("dist"));
 app.use((e, req, res, next) =>
   res
     .status(400)
     .json({ error: e instanceof z.ZodError ? e.issues[0].message : e.message }),
 );
-export const server = app.listen(Number(process.env.PORT ?? 3000));
+export default app;
+export const server =
+  process.env.VERCEL && process.env.DB !== ":memory:"
+    ? null
+    : app.listen(Number(process.env.PORT ?? 3000));
